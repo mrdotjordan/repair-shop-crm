@@ -6,11 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, MoreVertical, Eye, DollarSign, Pencil } from "lucide-react";
+import { Search, MoreVertical, Eye, DollarSign, Pencil, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { format } from "date-fns";
 import { User } from "@/api/entities";
+import InvoiceAutoUpdateService from "@/services/InvoiceAutoUpdateService";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,13 +62,10 @@ export default function Invoices() {
 
   const handleRecordPayment = async () => {
     if (!selectedInvoice || paymentAmount <= 0) {
-      console.log("Payment validation failed:", { selectedInvoice, paymentAmount });
       return;
     }
     
     try {
-      console.log("Recording payment for invoice:", selectedInvoice.id, "Amount:", paymentAmount);
-      
       const currentUser = await User.me();
       const newPayment = {
         date: format(new Date(), 'yyyy-MM-dd'),
@@ -87,20 +85,12 @@ export default function Invoices() {
         newStatus = "partial";
       }
 
-      console.log("Updating invoice with:", {
-        payment_history: paymentHistory,
-        amount_paid: totalPaid,
-        status: newStatus
-      });
-
       await Invoice.update(selectedInvoice.id, {
         payment_history: paymentHistory,
         amount_paid: totalPaid,
         status: newStatus
       });
 
-      console.log("Payment recorded successfully");
-      
       setShowPaymentDialog(false);
       setSelectedInvoice(null);
       setPaymentAmount(0);
@@ -118,6 +108,17 @@ export default function Invoices() {
     const amountDue = (invoice.total_amount || 0) - (invoice.amount_paid || 0);
     setPaymentAmount(Math.max(0, amountDue));
     setShowPaymentDialog(true);
+  };
+
+  const handleUpdateAllInvoices = async () => {
+    try {
+      await InvoiceAutoUpdateService.updateAllInvoices();
+      alert('All invoices have been updated successfully!');
+      loadInvoices(); // Refresh the invoice list
+    } catch (error) {
+      console.error('Error updating invoices:', error);
+      alert('Failed to update invoices: ' + error.message);
+    }
   };
 
   const filteredInvoices = invoices.filter(invoice =>
@@ -140,14 +141,24 @@ export default function Invoices() {
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Invoices</h1>
           <p className="text-slate-600">Manage all your billing - {invoices.length} total</p>
         </div>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
-          <Input
-            placeholder="Search invoice # or customer..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 w-80"
-          />
+        <div className="flex gap-3">
+          <Button 
+            onClick={handleUpdateAllInvoices}
+            variant="outline"
+            className="text-blue-600 border-blue-300 hover:bg-blue-50"
+          >
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Update All Invoices
+          </Button>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <Input
+              placeholder="Search invoice # or customer..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 w-80"
+            />
+          </div>
         </div>
       </div>
 

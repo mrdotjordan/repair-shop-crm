@@ -3,7 +3,7 @@ import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2, Smartphone, Laptop, Monitor, Tablet, Receipt } from "lucide-react";
+import { Pencil, Trash2, Smartphone, Laptop, Monitor, Tablet, Receipt, Eye } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
@@ -73,6 +73,15 @@ export default function RepairsList({ tickets, loading, onEdit, onDelete, onGene
                         <Badge className={`${statusColors[ticket.status]} border`}>
                           {ticket.status.replace(/_/g, ' ')}
                         </Badge>
+                        <Link to={createPageUrl(`TicketDetails?id=${ticket.id}`)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="hover:bg-blue-50 hover:text-blue-600"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                        </Link>
                         <Button
                           variant="ghost"
                           size="icon"

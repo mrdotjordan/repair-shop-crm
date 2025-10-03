@@ -2,9 +2,10 @@ import React, { useState, useEffect } from "react";
 import { RepairTicket, User } from "@/api/entities";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { 
   Smartphone, Laptop, Tablet, Gamepad2, Watch,
-  Monitor, CheckCircle2, Clock
+  Monitor, CheckCircle2, Clock, Eye
 } from "lucide-react";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -49,6 +50,7 @@ export default function MyWork() {
     setTickets(sortedTickets);
     setLoading(false);
   };
+
 
   const statusColors = {
     intake: "bg-slate-100 text-slate-700 border-slate-300",
@@ -117,6 +119,19 @@ export default function MyWork() {
                             {ticket.priority}
                           </Badge>
                         )}
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(createPageUrl(`TicketDetails?id=${ticket.id}`));
+                            }}
+                            className="hover:bg-blue-50 hover:text-blue-600"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
 

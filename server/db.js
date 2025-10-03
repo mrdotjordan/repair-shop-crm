@@ -51,6 +51,7 @@ export function initSchema() {
       labor_hours REAL,
       hourly_rate REAL,
       labor_cost REAL,
+      labor_entries TEXT,
       parts_used TEXT,
       invoice_id TEXT,
       internal_notes TEXT
@@ -258,6 +259,9 @@ export function initSchema() {
     if (!colNames.has('invoice_id')) {
       db.prepare('ALTER TABLE repair_tickets ADD COLUMN invoice_id TEXT').run()
     }
+    if (!colNames.has('labor_entries')) {
+      db.prepare('ALTER TABLE repair_tickets ADD COLUMN labor_entries TEXT').run()
+    }
   } catch (e) {
     // ignore migration errors
   }
@@ -316,7 +320,8 @@ export function initSchema() {
     const newColumns = [
       'company_name', 'company_address', 'company_phone', 'company_email', 
       'company_logo_url', 'default_hourly_rate', 'default_tax_rate', 
-      'default_invoice_due_days', 'invoice_terms'
+      'default_invoice_due_days', 'invoice_terms', 'default_flat_rate', 
+      'default_diagnostics_rate'
     ]
     for (const colName of newColumns) {
       if (!colNames.has(colName)) {

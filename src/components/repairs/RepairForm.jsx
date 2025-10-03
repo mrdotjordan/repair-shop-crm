@@ -13,9 +13,10 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PartsSelector from "./PartsSelector";
+import CustomerSearchSelector from "./CustomerSearchSelector";
 import { Settings as SettingsEntity } from "@/api/entities";
 
-export default function RepairForm({ ticket, customers, users, onSubmit, onCancel }) {
+export default function RepairForm({ ticket, customers, users, onSubmit, onCancel, onNewCustomer }) {
   const [settings, setSettings] = useState({ default_hourly_rate: 75 });
   const [formData, setFormData] = useState(ticket || {
     customer_id: "",
@@ -77,9 +78,15 @@ export default function RepairForm({ ticket, customers, users, onSubmit, onCance
     setFormData((prevFormData) => {
       let newLaborCost = prevFormData.labor_cost;
       const hourlyRateToUse = settings?.default_hourly_rate || 75;
+      const diagnosticsRateToUse = settings?.default_diagnostics_rate || 0;
+      const flatRateToUse = settings?.default_flat_rate || 0;
 
       if (type === "hourly") {
         newLaborCost = (prevFormData.labor_hours || 0) * hourlyRateToUse;
+      } else if (type === "diagnostics") {
+        newLaborCost = diagnosticsRateToUse;
+      } else if (type === "flat_rate") {
+        newLaborCost = flatRateToUse;
       }
 
       return {
@@ -134,24 +141,12 @@ export default function RepairForm({ ticket, customers, users, onSubmit, onCance
 
             <TabsContent value="basic" className="space-y-6">
               <div className="grid md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label htmlFor="customer_id">Customer</Label>
-                  <Select
-                    value={formData.customer_id}
-                    onValueChange={handleCustomerChange}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select customer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.full_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <CustomerSearchSelector
+                  customers={customers}
+                  selectedCustomerId={formData.customer_id}
+                  onCustomerSelect={handleCustomerChange}
+                  onNewCustomer={onNewCustomer}
+                />
 
                 <div className="space-y-2">
                   <Label htmlFor="customer_phone">Customer Phone</Label>
@@ -348,22 +343,50 @@ export default function RepairForm({ ticket, customers, users, onSubmit, onCance
                     <SelectContent>
                       <SelectItem value="flat_rate">Flat Rate</SelectItem>
                       <SelectItem value="hourly">Hourly</SelectItem>
+                      <SelectItem value="diagnostics">Diagnostics</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 {formData.labor_type === "flat_rate" ? (
                   <div className="space-y-2">
-                    <Label htmlFor="labor_cost">Labor Cost ($)</Label>
-                    <Input
-                      id="labor_cost"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={formData.labor_cost}
-                      onChange={(e) => setFormData(prev => ({...prev, labor_cost: parseFloat(e.target.value) || 0}))}
-                      placeholder="0.00"
-                    />
+                    <Label>Flat Rate (from Settings)</Label>
+                    <div className="flex items-center h-10 px-3 rounded-md border border-slate-200 bg-slate-50">
+                      <span className="text-slate-900 font-medium">
+                        ${(settings?.default_flat_rate || 0).toFixed(2)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">Rate is set in Settings page</p>
+                    <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium text-blue-900">
+                          Flat Rate Cost:
+                        </span>
+                        <span className="text-lg font-bold text-blue-900">
+                          ${(settings?.default_flat_rate || 0).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : formData.labor_type === "diagnostics" ? (
+                  <div className="space-y-2">
+                    <Label>Diagnostics Rate (from Settings)</Label>
+                    <div className="flex items-center h-10 px-3 rounded-md border border-slate-200 bg-slate-50">
+                      <span className="text-slate-900 font-medium">
+                        ${(settings?.default_diagnostics_rate || 0).toFixed(2)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">Rate is set in Settings page</p>
+                    <div className="bg-green-50 rounded-lg p-4 border border-green-200">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium text-green-900">
+                          Diagnostics Cost:
+                        </span>
+                        <span className="text-lg font-bold text-green-900">
+                          ${(settings?.default_diagnostics_rate || 0).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <>

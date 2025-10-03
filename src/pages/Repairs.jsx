@@ -2,11 +2,12 @@
 import React, { useState, useEffect } from "react";
 import { RepairTicket, Customer, User, Invoice, InventoryItem, SettingsEntity } from "@/api/entities";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { format } from "date-fns";
+import InvoiceAutoUpdateService from "@/services/InvoiceAutoUpdateService";
 
 import RepairForm from "../components/repairs/RepairForm";
 import RepairsList from "../components/repairs/RepairsList";
@@ -41,12 +42,18 @@ export default function Repairs() {
 
   const handleSubmit = async (data) => {
     try {
-      console.log('Repair handleSubmit called with data:', data);
       const oldTicket = editingTicket;
       
       if (editingTicket) {
-        console.log('Updating repair ticket:', editingTicket.id);
         await RepairTicket.update(editingTicket.id, data);
+        
+        // Auto-update linked invoices when repair ticket is updated
+        try {
+          await InvoiceAutoUpdateService.updateInvoicesForRepairTicket(editingTicket.id);
+        } catch (error) {
+          console.error('Error auto-updating invoices:', error);
+          // Don't fail the entire operation if invoice update fails
+        }
         
         // If parts were changed, update inventory
         if (data.parts_used && data.parts_used.length > 0) {
@@ -85,9 +92,7 @@ export default function Repairs() {
         }
       }
       } else {
-        console.log('Creating new repair ticket');
         const result = await RepairTicket.create(data);
-        console.log('Repair ticket created successfully:', result);
         
         // Deduct parts from inventory for new ticket
         if (data.parts_used && data.parts_used.length > 0) {
@@ -151,14 +156,59 @@ export default function Repairs() {
     // Build line items: labor + parts
     const lineItems = [];
     
-    // Add labor if there is a cost
-    if (ticket.labor_cost && ticket.labor_cost > 0) {
-      lineItems.push({
-        description: `Labor: Repair service for ${ticket.device_brand} ${ticket.device_model}`,
-        quantity: 1,
-        unit_price: ticket.labor_cost,
-        total: ticket.labor_cost
-      });
+    // Handle multiple labor entries if available, otherwise fall back to single labor
+    if (ticket.labor_entries && Array.isArray(ticket.labor_entries)) {
+      // Multiple labor entries
+      for (const laborEntry of ticket.labor_entries) {
+        if (laborEntry.labor_cost && laborEntry.labor_cost > 0) {
+          if (laborEntry.labor_type === 'hourly' && laborEntry.labor_hours && laborEntry.hourly_rate) {
+            lineItems.push({
+              description: `Labor Hourly`,
+              quantity: laborEntry.labor_hours,
+              unit_price: laborEntry.hourly_rate,
+              total: laborEntry.labor_cost
+            });
+          } else if (laborEntry.labor_type === 'diagnostics') {
+            lineItems.push({
+              description: `Labor Diagnostics`,
+              quantity: 1,
+              unit_price: laborEntry.labor_cost,
+              total: laborEntry.labor_cost
+            });
+          } else if (laborEntry.labor_type === 'flat_rate') {
+            lineItems.push({
+              description: `Labor Flat Rate`,
+              quantity: 1,
+              unit_price: laborEntry.labor_cost,
+              total: laborEntry.labor_cost
+            });
+          }
+        }
+      }
+    } else if (ticket.labor_cost && ticket.labor_cost > 0) {
+      // Single labor entry (legacy support)
+      if (ticket.labor_hours && ticket.hourly_rate && ticket.labor_type === 'hourly') {
+        lineItems.push({
+          description: `Labor Hourly`,
+          quantity: ticket.labor_hours,
+          unit_price: ticket.hourly_rate,
+          total: ticket.labor_cost
+        });
+      } else if (ticket.labor_type === 'diagnostics') {
+        lineItems.push({
+          description: `Labor Diagnostics`,
+          quantity: 1,
+          unit_price: ticket.labor_cost,
+          total: ticket.labor_cost
+        });
+      } else {
+        lineItems.push({
+          description: `Labor Flat Rate`,
+          quantity: 1,
+          unit_price: ticket.labor_cost,
+          total: ticket.labor_cost
+        });
+      }
     }
 
     // Add each part used
@@ -194,11 +244,25 @@ export default function Repairs() {
       notes: "" 
     });
 
-    console.log("Created invoice:", newInvoice); 
-
     await RepairTicket.update(ticket.id, { invoice_id: newInvoice.id });
     loadData();
     navigate(createPageUrl(`InvoiceDetails?id=${newInvoice.id}`));
+  };
+
+
+  const handleUpdateAllInvoices = async () => {
+    try {
+      await InvoiceAutoUpdateService.updateAllInvoices();
+      alert('All invoices have been updated successfully!');
+    } catch (error) {
+      console.error('Error updating invoices:', error);
+      alert('Failed to update invoices: ' + error.message);
+    }
+  };
+
+  const handleNewCustomer = () => {
+    // Navigate to customers page to add a new customer
+    navigate(createPageUrl('Customers'));
   };
 
   const filteredTickets = tickets.filter(ticket => {
@@ -214,18 +278,26 @@ export default function Repairs() {
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Repair Tickets</h1>
           <p className="text-slate-600">Manage all repair requests</p>
         </div>
-        <Button 
-          onClick={() => {
-            console.log('New Repair clicked, showForm:', showForm);
-            setEditingTicket(null);
-            setShowForm(!showForm);
-            console.log('showForm after toggle:', !showForm);
-          }}
-          className="bg-blue-600 hover:bg-blue-700"
-        >
-          <Plus className="w-5 h-5 mr-2" />
-          New Repair
-        </Button>
+        <div className="flex gap-3">
+          <Button 
+            onClick={handleUpdateAllInvoices}
+            variant="outline"
+            className="text-blue-600 border-blue-300 hover:bg-blue-50"
+          >
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Update All Invoices
+          </Button>
+          <Button 
+            onClick={() => {
+              setEditingTicket(null);
+              setShowForm(!showForm);
+            }}
+            className="bg-blue-600 hover:bg-blue-700"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            New Repair
+          </Button>
+        </div>
       </div>
 
       <AnimatePresence>
@@ -235,7 +307,6 @@ export default function Repairs() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
           >
-            {console.log('Rendering RepairForm, showForm:', showForm)}
             <RepairForm
               ticket={editingTicket}
               customers={customers}
@@ -245,6 +316,7 @@ export default function Repairs() {
                 setShowForm(false);
                 setEditingTicket(null);
               }}
+              onNewCustomer={handleNewCustomer}
             />
           </motion.div>
         )}

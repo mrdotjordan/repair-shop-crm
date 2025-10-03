@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Wrench, Printer, DollarSign, Trash2, Plus, Pencil, X } from "lucide-react";
+import { Wrench, Printer, DollarSign, Trash2, Plus, Pencil, X, RefreshCw } from "lucide-react";
 import { format } from "date-fns";
 import { User } from "@/api/entities";
+import InvoiceAutoUpdateService from "@/services/InvoiceAutoUpdateService";
 import {
   Dialog,
   DialogContent,
@@ -74,13 +75,10 @@ export default function InvoiceDetails() {
   
   const handleRecordPayment = async () => {
     if (!invoice || paymentAmount <= 0) {
-      console.log("Payment validation failed:", { invoice: invoice?.id, paymentAmount });
       return;
     }
     
     try {
-      console.log("Recording payment for invoice:", invoice.id, "Amount:", paymentAmount);
-      
       const currentUser = await User.me();
       const newPayment = {
         date: format(new Date(), 'yyyy-MM-dd'),
@@ -110,20 +108,12 @@ export default function InvoiceDetails() {
         newStatus = 'sent';
       }
 
-      console.log("Updating invoice with:", {
-        payment_history: paymentHistory,
-        amount_paid: totalPaid,
-        status: newStatus
-      });
-
       await Invoice.update(invoice.id, {
         payment_history: paymentHistory,
         amount_paid: totalPaid,
         status: newStatus
       });
 
-      console.log("Payment recorded successfully");
-      
       setShowPaymentDialog(false);
       setPaymentAmount(0);
       setPaymentMethod("cash");
@@ -157,6 +147,22 @@ export default function InvoiceDetails() {
     });
     setIsEditing(false);
     loadInvoice();
+  };
+
+  const handleAutoUpdateFromRepairTicket = async () => {
+    if (!invoice || !invoice.repair_ticket_id) {
+      alert('This invoice is not linked to a repair ticket.');
+      return;
+    }
+
+    try {
+      const updatedInvoice = await InvoiceAutoUpdateService.updateInvoiceFromRepairTicket(invoice.id, true);
+      setInvoice(updatedInvoice);
+      alert('Invoice has been updated from the repair ticket!');
+    } catch (error) {
+      console.error('Error auto-updating invoice:', error);
+      alert('Failed to update invoice: ' + error.message);
+    }
   };
 
   const handleStatusChange = async (newStatus) => {
@@ -257,6 +263,15 @@ export default function InvoiceDetails() {
           <h1 className="text-2xl font-bold text-slate-800">Invoice {invoice.invoice_number}</h1>
           <div className="flex gap-2">
             <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-2" /> Print</Button>
+            {invoice.repair_ticket_id && !isEditing && (
+              <Button 
+                variant="outline" 
+                onClick={handleAutoUpdateFromRepairTicket}
+                className="text-blue-600 border-blue-300 hover:bg-blue-50"
+              >
+                <RefreshCw className="w-4 h-4 mr-2" /> Auto-Update
+              </Button>
+            )}
             {!isEditing && invoice.status !== 'void' && (
               <Button variant="outline" onClick={() => setIsEditing(true)}>
                 <Pencil className="w-4 h-4 mr-2" /> Edit

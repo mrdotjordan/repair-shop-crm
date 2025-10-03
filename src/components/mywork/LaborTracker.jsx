@@ -35,6 +35,10 @@ export default function LaborTracker({ ticket, onUpdate, isUpdating }) {
     if (type === "hourly" && settings) {
       const calculatedCost = laborHours * (settings.default_hourly_rate || 0);
       setLaborCost(calculatedCost);
+    } else if (type === "flat_rate" && settings) {
+      setLaborCost(settings.default_flat_rate || 0);
+    } else if (type === "diagnostics" && settings) {
+      setLaborCost(settings.default_diagnostics_rate || 0);
     }
   };
 
@@ -46,12 +50,20 @@ export default function LaborTracker({ ticket, onUpdate, isUpdating }) {
   };
 
   const handleSave = () => {
-    const hourlyRate = settings?.default_hourly_rate || 0;
+    let hourlyRate = settings?.default_hourly_rate || 0;
+    let finalLaborCost = laborCost;
+    
+    if (laborType === "flat_rate") {
+      finalLaborCost = settings?.default_flat_rate || 0;
+    } else if (laborType === "diagnostics") {
+      finalLaborCost = settings?.default_diagnostics_rate || 0;
+    }
+    
     onUpdate({
       labor_type: laborType,
       labor_hours: laborHours,
       hourly_rate: hourlyRate,
-      labor_cost: laborCost
+      labor_cost: finalLaborCost
     });
   };
 
@@ -75,22 +87,50 @@ export default function LaborTracker({ ticket, onUpdate, isUpdating }) {
             <SelectContent>
               <SelectItem value="flat_rate">Flat Rate</SelectItem>
               <SelectItem value="hourly">Hourly Rate</SelectItem>
+              <SelectItem value="diagnostics">Diagnostics</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         {laborType === "flat_rate" ? (
           <div className="space-y-2">
-            <Label htmlFor="labor_cost">Labor Cost ($)</Label>
-            <Input
-              id="labor_cost"
-              type="number"
-              min="0"
-              step="0.01"
-              value={laborCost}
-              onChange={(e) => setLaborCost(parseFloat(e.target.value) || 0)}
-              placeholder="0.00"
-            />
+            <Label>Flat Rate (from Settings)</Label>
+            <div className="flex items-center h-10 px-3 rounded-md border border-slate-200 bg-slate-50">
+              <span className="text-slate-900 font-medium">
+                ${(settings?.default_flat_rate || 0).toFixed(2)}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">Rate is set in Settings page</p>
+            <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-blue-900">
+                  Flat Rate Cost:
+                </span>
+                <span className="text-lg font-bold text-blue-900">
+                  ${(settings?.default_flat_rate || 0).toFixed(2)}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : laborType === "diagnostics" ? (
+          <div className="space-y-2">
+            <Label>Diagnostics Rate (from Settings)</Label>
+            <div className="flex items-center h-10 px-3 rounded-md border border-slate-200 bg-slate-50">
+              <span className="text-slate-900 font-medium">
+                ${(settings?.default_diagnostics_rate || 0).toFixed(2)}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">Rate is set in Settings page</p>
+            <div className="bg-green-50 rounded-lg p-4 border border-green-200">
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-green-900">
+                  Diagnostics Cost:
+                </span>
+                <span className="text-lg font-bold text-green-900">
+                  ${(settings?.default_diagnostics_rate || 0).toFixed(2)}
+                </span>
+              </div>
+            </div>
           </div>
         ) : (
           <>

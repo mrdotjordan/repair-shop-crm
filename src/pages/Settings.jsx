@@ -26,7 +26,9 @@ export default function SettingsPage() {
     default_hourly_rate: 0,
     default_tax_rate: 0,
     default_invoice_due_days: 30,
-    invoice_terms: ""
+    invoice_terms: "",
+    default_flat_rate: 0,
+    default_diagnostics_rate: 0
   });
 
   useEffect(() => {
@@ -57,7 +59,9 @@ export default function SettingsPage() {
         default_hourly_rate: currentSettings.default_hourly_rate || 0,
         default_tax_rate: currentSettings.default_tax_rate || 0,
         default_invoice_due_days: currentSettings.default_invoice_due_days || 30,
-        invoice_terms: currentSettings.invoice_terms || ""
+        invoice_terms: currentSettings.invoice_terms || "",
+        default_flat_rate: currentSettings.default_flat_rate || 0,
+        default_diagnostics_rate: currentSettings.default_diagnostics_rate || 0
       });
     }
     setLoading(false);
@@ -283,6 +287,34 @@ export default function SettingsPage() {
                   placeholder="0.00"
                 />
                 <p className="text-xs text-slate-500">Sales tax percentage for invoices</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="default_flat_rate">Default Flat Rate ($)</Label>
+                <Input
+                  id="default_flat_rate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.default_flat_rate}
+                  onChange={(e) => setFormData({...formData, default_flat_rate: parseFloat(e.target.value) || 0})}
+                  placeholder="0.00"
+                />
+                <p className="text-xs text-slate-500">Default flat rate for repair services</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="default_diagnostics_rate">Diagnostics Rate ($)</Label>
+                <Input
+                  id="default_diagnostics_rate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.default_diagnostics_rate}
+                  onChange={(e) => setFormData({...formData, default_diagnostics_rate: parseFloat(e.target.value) || 0})}
+                  placeholder="0.00"
+                />
+                <p className="text-xs text-slate-500">Rate for diagnostic services</p>
               </div>
             </div>
           </CardContent>
