@@ -1,10 +1,10 @@
 # Base44 App
 
 
-This app was created automatically by Base44.
-It's a Vite+React app that communicates with the Base44 API.
+This app was created automatically by Base44 and cursor.
+It's a Vite+React
 
-## Running the app
+# Running the app
 
 ```bash
 npm install
