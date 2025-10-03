@@ -154,7 +154,16 @@ export function initSchema() {
 
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
-      hourly_rate REAL
+      hourly_rate REAL,
+      company_name TEXT,
+      company_address TEXT,
+      company_phone TEXT,
+      company_email TEXT,
+      company_logo_url TEXT,
+      default_hourly_rate REAL,
+      default_tax_rate REAL,
+      default_invoice_due_days INTEGER,
+      invoice_terms TEXT
     );
   `)
 
@@ -298,6 +307,26 @@ export function initSchema() {
     }
   } catch (e) {
     // ignore backfill errors
+  }
+
+  // ensure settings table has expected columns (backfill for older DBs)
+  try {
+    const cols = db.prepare('PRAGMA table_info(settings)').all()
+    const colNames = new Set(cols.map(c => c.name))
+    const newColumns = [
+      'company_name', 'company_address', 'company_phone', 'company_email', 
+      'company_logo_url', 'default_hourly_rate', 'default_tax_rate', 
+      'default_invoice_due_days', 'invoice_terms'
+    ]
+    for (const colName of newColumns) {
+      if (!colNames.has(colName)) {
+        const colType = colName.includes('rate') || colName.includes('days') ? 
+          (colName.includes('days') ? 'INTEGER' : 'REAL') : 'TEXT'
+        db.prepare(`ALTER TABLE settings ADD COLUMN ${colName} ${colType}`).run()
+      }
+    }
+  } catch (e) {
+    // ignore migration errors
   }
 
   // seed minimal data if empty

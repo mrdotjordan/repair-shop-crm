@@ -32,7 +32,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { UserCog, Shield, Trash2, UserPlus, AlertCircle, Key } from "lucide-react";
+import { UserCog, Shield, Trash2, UserPlus, AlertCircle, Key, Lock } from "lucide-react";
 import { format } from "date-fns";
 
 const availablePages = [
@@ -55,6 +55,9 @@ export default function UsersPage() {
   const [selectedPermissions, setSelectedPermissions] = useState([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [newUser, setNewUser] = useState({ full_name: "", password: "", role: "user" });
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [passwordUser, setPasswordUser] = useState(null);
+  const [newPassword, setNewPassword] = useState("");
 
   useEffect(() => {
     loadData();
@@ -122,6 +125,28 @@ export default function UsersPage() {
     setNewUser({ full_name: "", password: "", role: "user" });
     setCreateOpen(false);
     await loadData();
+    setUpdating(false);
+  };
+
+  const handleOpenPasswordDialog = (user) => {
+    setPasswordUser(user);
+    setNewPassword("");
+    setPasswordDialogOpen(true);
+  };
+
+  const handleChangePassword = async () => {
+    if (!passwordUser || !newPassword) return;
+    setUpdating(true);
+    try {
+      await User.update(passwordUser.id, { password: newPassword });
+      setPasswordDialogOpen(false);
+      setPasswordUser(null);
+      setNewPassword("");
+      alert("Password updated successfully!");
+    } catch (error) {
+      console.error("Error updating password:", error);
+      alert("Failed to update password. Please try again.");
+    }
     setUpdating(false);
   };
 
@@ -277,6 +302,16 @@ export default function UsersPage() {
                       </Select>
                     </div>
 
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenPasswordDialog(user)}
+                      disabled={updating}
+                    >
+                      <Lock className="w-4 h-4 mr-2" />
+                      Change Password
+                    </Button>
+
                     <Dialog open={editingUser?.id === user.id} onOpenChange={(open) => !open && setEditingUser(null)}>
                       <DialogTrigger asChild>
                         <Button
@@ -369,6 +404,48 @@ export default function UsersPage() {
           </Card>
         )}
       </div>
+
+      {/* Password Change Dialog */}
+      <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change Password</DialogTitle>
+            <DialogDescription>
+              Set a new password for {passwordUser?.full_name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-password">New Password</Label>
+              <Input
+                id="new-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+              />
+            </div>
+            <div className="text-sm text-slate-600">
+              <p className="font-medium mb-1">Password requirements:</p>
+              <ul className="list-disc list-inside space-y-1 text-xs">
+                <li>At least 6 characters long</li>
+                <li>Will be encrypted securely</li>
+              </ul>
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setPasswordDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleChangePassword} 
+              disabled={updating || !newPassword || newPassword.length < 6}
+            >
+              {updating ? "Updating..." : "Update Password"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

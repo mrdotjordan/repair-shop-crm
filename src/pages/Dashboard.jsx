@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from "react";
-import { RepairTicket, InventoryItem, Customer, Invoice } from "@/api/entities";
+import { RepairTicket, InventoryItem, Customer, Invoice, User } from "@/api/entities";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Link, useLocation } from "react-router-dom";
@@ -17,6 +17,7 @@ export default function Dashboard() {
   const [inventory, setInventory] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -32,16 +33,18 @@ export default function Dashboard() {
 
   const loadData = async () => {
     setLoading(true);
-    const [ticketsData, inventoryData, customersData, invoicesData] = await Promise.all([
+    const [ticketsData, inventoryData, customersData, invoicesData, usersData] = await Promise.all([
       RepairTicket.list("-created_date", 50),
       InventoryItem.list(),
       Customer.list(),
-      Invoice.list()
+      Invoice.list(),
+      User.list()
     ]);
     setTickets(ticketsData);
     setInventory(inventoryData);
     setCustomers(customersData);
     setInvoices(invoicesData);
+    setUsers(usersData);
     setLoading(false);
   };
 
@@ -50,6 +53,13 @@ export default function Dashboard() {
   const lowStockItems = inventory.filter(item => item.min_quantity && item.quantity <= item.min_quantity);
   const unpaidInvoices = invoices.filter(inv => inv.status !== "paid" && inv.status !== "void");
   const recentTickets = tickets.slice(0, 5); // Most recent 5 tickets regardless of status
+
+  // Helper function to get technician name from ID
+  const getTechnicianName = (technicianId) => {
+    if (!technicianId) return 'Unassigned';
+    const technician = users.find(user => user.id === technicianId);
+    return technician ? technician.full_name || technician.email || technicianId : technicianId;
+  };
 
   const statusColors = {
     intake: "bg-slate-100 text-slate-700",
@@ -178,7 +188,7 @@ export default function Dashboard() {
                     </div>
                     <p className="text-sm text-slate-600 line-clamp-2">{ticket.issue_description}</p>
                     {ticket.assigned_technician && (
-                      <p className="text-xs text-slate-500 mt-2">Assigned to: {ticket.assigned_technician}</p>
+                      <p className="text-xs text-slate-500 mt-2">Assigned to: {getTechnicianName(ticket.assigned_technician)}</p>
                     )}
                   </div>
                 </div>

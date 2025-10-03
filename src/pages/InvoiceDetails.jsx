@@ -73,48 +73,66 @@ export default function InvoiceDetails() {
   };
   
   const handleRecordPayment = async () => {
-    if (!invoice || paymentAmount <= 0) return;
-    
-    const currentUser = await User.me();
-    const newPayment = {
-      date: format(new Date(), 'yyyy-MM-dd'),
-      amount: parseFloat(paymentAmount),
-      payment_method: paymentMethod,
-      notes: paymentNotes,
-      recorded_by: currentUser?.full_name || currentUser?.email || "Unknown User"
-    };
-
-    const paymentHistory = [...(invoice.payment_history || []), newPayment];
-    const totalPaid = paymentHistory.reduce((sum, p) => sum + p.amount, 0);
-
-    const currentLineItems = invoice.line_items || [];
-    const calculatedSubtotal = currentLineItems.reduce((sum, item) => sum + (item.total || 0), 0);
-    const taxRateForCalculation = invoice.tax_rate !== undefined && invoice.tax_rate !== null
-                                  ? invoice.tax_rate
-                                  : (settings?.default_tax_rate || 0);
-    const calculatedTaxAmount = calculatedSubtotal * (taxRateForCalculation / 100);
-    const calculatedTotalAmount = calculatedSubtotal + calculatedTaxAmount;
-
-    let newStatus = invoice.status;
-    if (totalPaid >= calculatedTotalAmount && calculatedTotalAmount > 0) {
-      newStatus = "paid";
-    } else if (totalPaid > 0 && totalPaid < calculatedTotalAmount) {
-      newStatus = "partial";
-    } else if (totalPaid === 0 && newStatus !== 'draft') {
-      newStatus = 'sent';
+    if (!invoice || paymentAmount <= 0) {
+      console.log("Payment validation failed:", { invoice: invoice?.id, paymentAmount });
+      return;
     }
+    
+    try {
+      console.log("Recording payment for invoice:", invoice.id, "Amount:", paymentAmount);
+      
+      const currentUser = await User.me();
+      const newPayment = {
+        date: format(new Date(), 'yyyy-MM-dd'),
+        amount: parseFloat(paymentAmount),
+        payment_method: paymentMethod,
+        notes: paymentNotes,
+        recorded_by: currentUser?.full_name || currentUser?.email || "Unknown User"
+      };
 
-    await Invoice.update(invoice.id, {
-      payment_history: paymentHistory,
-      amount_paid: totalPaid,
-      status: newStatus
-    });
+      const paymentHistory = [...(invoice.payment_history || []), newPayment];
+      const totalPaid = paymentHistory.reduce((sum, p) => sum + p.amount, 0);
 
-    setShowPaymentDialog(false);
-    setPaymentAmount(0);
-    setPaymentMethod("cash");
-    setPaymentNotes("");
-    loadInvoice();
+      const currentLineItems = invoice.line_items || [];
+      const calculatedSubtotal = currentLineItems.reduce((sum, item) => sum + (item.total || 0), 0);
+      const taxRateForCalculation = invoice.tax_rate !== undefined && invoice.tax_rate !== null
+                                    ? invoice.tax_rate
+                                    : (settings?.default_tax_rate || 0);
+      const calculatedTaxAmount = calculatedSubtotal * (taxRateForCalculation / 100);
+      const calculatedTotalAmount = calculatedSubtotal + calculatedTaxAmount;
+
+      let newStatus = invoice.status;
+      if (totalPaid >= calculatedTotalAmount && calculatedTotalAmount > 0) {
+        newStatus = "paid";
+      } else if (totalPaid > 0 && totalPaid < calculatedTotalAmount) {
+        newStatus = "partial";
+      } else if (totalPaid === 0 && newStatus !== 'draft') {
+        newStatus = 'sent';
+      }
+
+      console.log("Updating invoice with:", {
+        payment_history: paymentHistory,
+        amount_paid: totalPaid,
+        status: newStatus
+      });
+
+      await Invoice.update(invoice.id, {
+        payment_history: paymentHistory,
+        amount_paid: totalPaid,
+        status: newStatus
+      });
+
+      console.log("Payment recorded successfully");
+      
+      setShowPaymentDialog(false);
+      setPaymentAmount(0);
+      setPaymentMethod("cash");
+      setPaymentNotes("");
+      loadInvoice();
+    } catch (error) {
+      console.error("Error recording payment:", error);
+      alert("Failed to record payment: " + error.message);
+    }
   };
 
   const handleUpdate = async () => {

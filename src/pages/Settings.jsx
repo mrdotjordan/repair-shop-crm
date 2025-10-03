@@ -91,14 +91,16 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     setSaving(true);
-    if (settings) {
-      await SettingsEntity.update(settings.id, formData);
-    } else {
-      await SettingsEntity.create(formData);
+    try {
+      await SettingsEntity.update(formData);
+      await loadData();
+      alert("Settings saved successfully!");
+    } catch (error) {
+      console.error("Error saving settings:", error);
+      alert("Failed to save settings. Please try again.");
+    } finally {
+      setSaving(false);
     }
-    await loadData();
-    setSaving(false);
-    alert("Settings saved successfully!");
   };
 
   if (loading) {

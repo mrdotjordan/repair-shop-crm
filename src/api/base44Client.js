@@ -73,7 +73,21 @@ export const base44 = {
     Core: {
       InvokeLLM: async () => { throw new Error('Not implemented in local backend'); },
       SendEmail: async () => { throw new Error('Not implemented in local backend'); },
-      UploadFile: async () => { throw new Error('Not implemented in local backend'); },
+      UploadFile: async ({ file }) => {
+        const formData = new FormData()
+        formData.append('file', file)
+        
+        const response = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData
+        })
+        
+        if (!response.ok) {
+          throw new Error(`Upload failed: ${response.statusText}`)
+        }
+        
+        return await response.json()
+      },
       GenerateImage: async () => { throw new Error('Not implemented in local backend'); },
       ExtractDataFromUploadedFile: async () => { throw new Error('Not implemented in local backend'); },
       CreateFileSignedUrl: async () => { throw new Error('Not implemented in local backend'); },

@@ -11,6 +11,8 @@ services:
     volumes:
       # Persist database data
       - ./data:/app/data
+      # Persist uploaded files
+      - ./server/uploads:/app/server/uploads
       # Optional: persist logs
       - ./logs:/app/logs
     restart: unless-stopped

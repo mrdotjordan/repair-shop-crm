@@ -60,39 +60,57 @@ export default function Invoices() {
   };
 
   const handleRecordPayment = async () => {
-    if (!selectedInvoice || paymentAmount <= 0) return;
-    
-    const currentUser = await User.me();
-    const newPayment = {
-      date: format(new Date(), 'yyyy-MM-dd'),
-      amount: parseFloat(paymentAmount),
-      payment_method: paymentMethod,
-      notes: paymentNotes,
-      recorded_by: currentUser?.full_name || currentUser?.email || "Unknown User"
-    };
-
-    const paymentHistory = [...(selectedInvoice.payment_history || []), newPayment];
-    const totalPaid = paymentHistory.reduce((sum, p) => sum + p.amount, 0);
-
-    let newStatus = selectedInvoice.status;
-    if (totalPaid >= selectedInvoice.total_amount && selectedInvoice.total_amount > 0) {
-      newStatus = "paid";
-    } else if (totalPaid > 0 && totalPaid < selectedInvoice.total_amount) {
-      newStatus = "partial";
+    if (!selectedInvoice || paymentAmount <= 0) {
+      console.log("Payment validation failed:", { selectedInvoice, paymentAmount });
+      return;
     }
+    
+    try {
+      console.log("Recording payment for invoice:", selectedInvoice.id, "Amount:", paymentAmount);
+      
+      const currentUser = await User.me();
+      const newPayment = {
+        date: format(new Date(), 'yyyy-MM-dd'),
+        amount: parseFloat(paymentAmount),
+        payment_method: paymentMethod,
+        notes: paymentNotes,
+        recorded_by: currentUser?.full_name || currentUser?.email || "Unknown User"
+      };
 
-    await Invoice.update(selectedInvoice.id, {
-      payment_history: paymentHistory,
-      amount_paid: totalPaid,
-      status: newStatus
-    });
+      const paymentHistory = [...(selectedInvoice.payment_history || []), newPayment];
+      const totalPaid = paymentHistory.reduce((sum, p) => sum + p.amount, 0);
 
-    setShowPaymentDialog(false);
-    setSelectedInvoice(null);
-    setPaymentAmount(0);
-    setPaymentMethod("cash");
-    setPaymentNotes("");
-    loadInvoices();
+      let newStatus = selectedInvoice.status;
+      if (totalPaid >= selectedInvoice.total_amount && selectedInvoice.total_amount > 0) {
+        newStatus = "paid";
+      } else if (totalPaid > 0 && totalPaid < selectedInvoice.total_amount) {
+        newStatus = "partial";
+      }
+
+      console.log("Updating invoice with:", {
+        payment_history: paymentHistory,
+        amount_paid: totalPaid,
+        status: newStatus
+      });
+
+      await Invoice.update(selectedInvoice.id, {
+        payment_history: paymentHistory,
+        amount_paid: totalPaid,
+        status: newStatus
+      });
+
+      console.log("Payment recorded successfully");
+      
+      setShowPaymentDialog(false);
+      setSelectedInvoice(null);
+      setPaymentAmount(0);
+      setPaymentMethod("cash");
+      setPaymentNotes("");
+      loadInvoices();
+    } catch (error) {
+      console.error("Error recording payment:", error);
+      alert("Failed to record payment: " + error.message);
+    }
   };
 
   const openPaymentDialog = (invoice) => {

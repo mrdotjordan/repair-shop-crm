@@ -19,11 +19,14 @@ RUN npm run build
 # Copy built files to server public directory
 RUN mkdir -p server/public && cp -r dist/* server/public/
 
+# Install server dependencies (multer)
+RUN cd server && npm install multer
+
 # Remove dev dependencies to reduce image size
 RUN npm ci --only=production && npm cache clean --force
 
-# Create data directory for SQLite database
-RUN mkdir -p data
+# Create data directory for SQLite database and uploads directory
+RUN mkdir -p data server/uploads
 
 # Expose port
 EXPOSE 4000

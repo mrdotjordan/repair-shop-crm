@@ -5,6 +5,7 @@ import { db, initSchema, makeCrud } from './db.js'
 import crypto from 'crypto'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import multer from 'multer'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -15,8 +16,37 @@ const port = process.env.PORT || 4000
 app.use(cors())
 app.use(express.json())
 
+// Configure multer for file uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, path.join(__dirname, 'uploads'))
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9)
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname))
+  }
+})
+
+const upload = multer({ 
+  storage: storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    // Allow only image files
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true)
+    } else {
+      cb(new Error('Only image files are allowed'), false)
+    }
+  }
+})
+
 // Serve static files from the built frontend
-app.use(express.static('public'))
+app.use(express.static(path.join(__dirname, 'public')))
+
+// Serve uploaded files
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
 
 // API routes
 
@@ -190,17 +220,79 @@ registerCrud('shop-assets', 'shop_assets')
 app.get('/api/settings', (_req, res) => {
   const row = db.prepare('SELECT * FROM settings WHERE id = 1').get()
   // Return as array for list() compatibility
-  res.json(row ? [row] : [{ hourly_rate: 75 }])
+  res.json(row ? [row] : [{ 
+    hourly_rate: 75,
+    company_name: "",
+    company_address: "",
+    company_phone: "",
+    company_email: "",
+    company_logo_url: "",
+    default_hourly_rate: 75,
+    default_tax_rate: 0,
+    default_invoice_due_days: 30,
+    invoice_terms: ""
+  }])
 })
 app.put('/api/settings', (req, res) => {
   const row = db.prepare('SELECT * FROM settings WHERE id = 1').get()
   if (!row) {
-    db.prepare('INSERT INTO settings (id, hourly_rate) VALUES (1, ?)').run(req.body.hourly_rate ?? 75)
+    // Insert new settings with all fields
+    const {
+      hourly_rate = 75,
+      company_name = "",
+      company_address = "",
+      company_phone = "",
+      company_email = "",
+      company_logo_url = "",
+      default_hourly_rate = 75,
+      default_tax_rate = 0,
+      default_invoice_due_days = 30,
+      invoice_terms = ""
+    } = req.body
+    
+    db.prepare(`
+      INSERT INTO settings (
+        id, hourly_rate, company_name, company_address, company_phone, 
+        company_email, company_logo_url, default_hourly_rate, 
+        default_tax_rate, default_invoice_due_days, invoice_terms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      1, hourly_rate, company_name, company_address, company_phone,
+      company_email, company_logo_url, default_hourly_rate,
+      default_tax_rate, default_invoice_due_days, invoice_terms
+    )
   } else {
-    db.prepare('UPDATE settings SET hourly_rate = ? WHERE id = 1').run(req.body.hourly_rate ?? row.hourly_rate)
+    // Update existing settings
+    const updates = { ...req.body }
+    const keys = Object.keys(updates)
+    if (keys.length > 0) {
+      const sets = keys.map(k => `${k} = ?`).join(', ')
+      db.prepare(`UPDATE settings SET ${sets} WHERE id = 1`).run(...keys.map(k => updates[k]))
+    }
   }
   const updated = db.prepare('SELECT * FROM settings WHERE id = 1').get()
   res.json(updated)
+})
+
+// File upload endpoint
+app.post('/api/upload', upload.single('file'), (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' })
+    }
+    
+    const fileUrl = `/uploads/${req.file.filename}`
+    res.json({ 
+      success: true, 
+      file_url: fileUrl,
+      filename: req.file.filename,
+      originalname: req.file.originalname,
+      size: req.file.size
+    })
+  } catch (error) {
+    console.error('Upload error:', error)
+    res.status(500).json({ error: 'Upload failed: ' + error.message })
+  }
 })
 
 // Users
