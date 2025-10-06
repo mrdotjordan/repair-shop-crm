@@ -262,6 +262,9 @@ export function initSchema() {
     if (!colNames.has('labor_entries')) {
       db.prepare('ALTER TABLE repair_tickets ADD COLUMN labor_entries TEXT').run()
     }
+    if (!colNames.has('customer_email')) {
+      db.prepare('ALTER TABLE repair_tickets ADD COLUMN customer_email TEXT').run()
+    }
   } catch (e) {
     // ignore migration errors
   }

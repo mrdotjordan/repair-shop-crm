@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { User } from "@/api/entities";
-import { LayoutDashboard, Wrench, Users, Package, Briefcase, Receipt, Settings, UserCog, TrendingUp, LogOut } from "lucide-react";
+import { LayoutDashboard, Wrench, Users, Package, Briefcase, Receipt, Settings, UserCog, TrendingUp, LogOut, Clock } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -40,6 +40,7 @@ export default function Layout({ children }) {
 
   const navigationItems = [
     { title: "Dashboard", url: createPageUrl("Dashboard"), icon: LayoutDashboard, roles: ['admin', 'user'], pageId: "Dashboard" },
+    { title: "Intake", url: createPageUrl("Intake"), icon: Clock, roles: ['admin', 'user'], pageId: "Intake" },
     { title: "My Work", url: createPageUrl("MyWork"), icon: Briefcase, roles: ['admin', 'user'], pageId: "MyWork" },
     { title: "Repairs", url: createPageUrl("Repairs"), icon: Wrench, roles: ['admin'], pageId: "Repairs" },
     { title: "Customers", url: createPageUrl("Customers"), icon: Users, roles: ['admin'], pageId: "Customers" },
@@ -64,7 +65,7 @@ export default function Layout({ children }) {
     // Non-admin users check permissions based on pageId
     if (currentUser.role === 'user') {
       // Provide default permissions if currentUser.permissions is null or undefined
-      const userPermissions = currentUser.permissions || ["Dashboard", "MyWork"]; 
+      const userPermissions = currentUser.permissions || ["Dashboard", "Intake", "MyWork"]; 
       return userPermissions.includes(item.pageId);
     }
     

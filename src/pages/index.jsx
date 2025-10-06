@@ -28,6 +28,8 @@ import ReassignmentRequests from "./ReassignmentRequests";
 
 import Assets from "./Assets";
 
+import Intake from "./Intake";
+
 import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
 import Login from './login/Login';
 
@@ -60,6 +62,8 @@ const PAGES = {
     ReassignmentRequests: ReassignmentRequests,
     
     Assets: Assets,
+    
+    Intake: Intake,
     
 }
 
@@ -120,6 +124,8 @@ function PagesContent() {
                 <Route path="/ReassignmentRequests" element={<ReassignmentRequests />} />
                 
                 <Route path="/Assets" element={<Assets />} />
+                
+                <Route path="/Intake" element={<Intake />} />
                 
             </Routes>
         </Layout>
